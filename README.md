@@ -18,6 +18,15 @@ On **each** server, mount its own disk at `/exports/disk1` and install Podman
 with the rootful Quadlet system generator, systemd, Python 3.10+ and curl.
 From a BMConHub checkout, run **one** role:
 
+On both systems:
+
+```sh
+sudo apt update
+sudo apt install podman systemd python3 curl
+```
+
+Then validate the environments and configure the machines:
+
 ```sh
 # Wintermute
 sudo scripts/install.sh --role primary --check
@@ -37,8 +46,6 @@ inside Podman; host-side rsync can still write it.
 
 ## FreeIPA and existing Caddy
 
-1. Create the DNS records above pointing to the respective LAN addresses. Make
-   sure a node can resolve the replica name even with Wintermute offline.
 2. Use the lab's FreeIPA certificate enrollment process. Issue each Caddy host a
    server certificate with **all DNS names for that host** in its SANs. Issue
    three separate TLS **client** certificates: the publisher on Sally and one
