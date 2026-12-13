@@ -82,6 +82,7 @@ SKILLS = {
     "bmforge-nftables": ("pages/component-nftables.md", ()),
     "bmforge-fail2ban": ("pages/component-fail2ban.md", ()),
     "bmforge-security-events": ("pages/component-security-events.md", ()),
+    "bmforge-graphics": ("pages/component-graphics.md", ()),
     "bmforge-github-pages": ("pages/jekyll-setup.md", ()),
     "bmforge-rca": (None, ()),
 }
@@ -126,6 +127,27 @@ GITHUB_PAGES_ASSETS = {
 }
 GITHUB_PAGES_GUIDES = ("pages/github-pages-publishing.md",
                       "pages/multilingual-documentation.md")
+GRAPHICS_FILES = {
+    path: "skills/bmforge-graphics/" + path for path in (
+        "agents/openai.yaml",
+        "scripts/compose.py",
+        "references/visual-identity.md",
+        "references/diagram-conventions.md",
+        "examples/llamasrv-architecture.webp",
+        "assets/bear-and-moose/background.png",
+        "assets/bear-and-moose/header.svg",
+        "assets/bear-and-moose/palette.json",
+        "assets/bear-and-moose/icons/symbols.svg",
+        "assets/bear-and-moose/templates/architecture.svg",
+        "assets/bear-and-moose/templates/data-flow.svg",
+        "assets/bear-and-moose/templates/activity.svg",
+        "assets/bear-and-moose/templates/sequence.svg",
+    )
+}
+GRAPHICS_FILES.update({
+    "examples/system-architecture.svg": "pages/images/graphics-architecture.svg",
+    "examples/data-flow.svg": "pages/images/graphics-data-flow.svg",
+})
 LOCK = Path(".agents/bmforge/lock.json")
 MANAGER = Path(".agents/bmforge/manage.py")
 DEFAULT_SOURCE_CACHE = Path.home() / ".cache/bmforge-upstream"
@@ -203,6 +225,8 @@ def bundle(source, name):
     if name == "bmforge-installation":
         for guide in INSTALLATION_GUIDES:
             files["references/" + Path(guide).name] = guide
+    if name == "bmforge-graphics":
+        files.update(GRAPHICS_FILES)
     if name == "bmforge-github-pages":
         for destination, original in GITHUB_PAGES_ASSETS.items():
             files["assets/" + destination] = original

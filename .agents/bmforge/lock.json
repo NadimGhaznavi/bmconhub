@@ -1,6 +1,6 @@
 {
   "branch": "main",
-  "manager_sha256": "3a0f6ca69dc885e3a6f0baa96f9c124936e77b687640ac1e977d42a772849375",
+  "manager_sha256": "bb9a26b3b6600fc81b67d629f95c38501a4a03d5418c773ba03fbf8a0adf4a28",
   "mode": "attached",
   "repository": "/home/dan/.cache/bmforge-upstream",
   "schema": 1,
@@ -8,6 +8,11 @@
     "bmforge-constants": {
       "sha256": "d8e4849e7df00f5be3eec660c7999d83f218985232347b992de9f18f08236d16",
       "source_commit": "7554b12a17332876f69d845fa752c4945cf6a3a0",
+      "spec_version": "0.1.0"
+    },
+    "bmforge-graphics": {
+      "sha256": "a115dc1c06d0b4f58ff34d606949803dbf8021a4fb32aa14b0a265360c41e1cc",
+      "source_commit": "4d3549b6f0f2c3b53f9b0891d705464ac16c3643",
       "spec_version": "0.1.0"
     },
     "bmforge-http": {
