@@ -6,6 +6,13 @@
 
 BMConHub provisions a Distribution 3 primary and a pull-only replica for the lab.
 
+Created IPv4 and IPv6 DNS entries:
+
+| Host | FreeIPA DNS names | Role |
+| --- | --- | --- |
+| Wintermute | `registry.lab.osoyalce.com`, `registry-primary.lab.osoyalce.com` | Publish and pull |
+| Neuromancer | `registry-replica.lab.osoyalce.com` | Pull only, including when Wintermute is offline |
+
 ### Added
 
 - Rootful Podman Quadlet, certificate-based Caddy policies, K3s pull fallback, and one-way registry sync.

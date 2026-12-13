@@ -5,6 +5,8 @@ A LAN-only Bear & Moose container registry for K3s. Sally publishes to
 image name, trying Wintermute first and Neuromancer second. Neither registry
 depends on K3s or a shared disk.
 
+These DNS entries must already exist for IPv4 and IPv6 zones.
+
 | Host | FreeIPA DNS names | Role |
 | --- | --- | --- |
 | Wintermute | `registry.lab.osoyalce.com`, `registry-primary.lab.osoyalce.com` | Publish and pull |
