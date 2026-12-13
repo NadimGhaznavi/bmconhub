@@ -44,36 +44,38 @@ Caddy connects to host loopback port **52000**; Distribution 3 listens on
 **52000** inside the container. Neuromancer mounts its image store read-only
 inside Podman; host-side rsync can still write it.
 
-## FreeIPA Certificates
+## Generate FreeIPA Certificates
 
 Use the lab's FreeIPA certificate enrollment process. Issue each Caddy host a
 server certificate with **all DNS names for that host** in its SANs. Issue
 three separate TLS **client** certificates: the publisher on Sally and one
 reader per K3s node. Keep private keys on their respective machines.
 
+## Install Caddy Certificates
 
-3. On each Caddy host put its server chain and key in
-   `/etc/caddy/bmconhub/server.crt` and `server.key` (key readable by Caddy,
-   not world-readable). Use the existing IPA trust bundle at `/etc/ipa/ca.crt`.
-   Copy [the access policy](deploy/caddy/access.caddy.example) to
-   `/etc/caddy/bmconhub/access.caddy`. Replace `LAB_CIDR` with your actual
-   LAN subnet(s) and the three fingerprint placeholders with the **lowercase
-   SHA-256 hex digest of each client certificate**, no colons. For example:
+On each Caddy host put its server chain and key in
+`/etc/caddy/bmconhub/server.crt` and `server.key` (key readable by Caddy,
+not world-readable). Use the existing IPA trust bundle at `/etc/ipa/ca.crt`.
+Copy [the access policy](deploy/caddy/access.caddy.example) to
+`/etc/caddy/bmconhub/access.caddy`. Replace `LAB_CIDR` with your actual
+LAN subnet(s) and the three fingerprint placeholders with the **lowercase
+SHA-256 hex digest of each client certificate**, no colons. For example:
 
-   ```sh
-   openssl x509 -in client.crt -outform DER | sha256sum
-   ```
+```sh
+openssl x509 -in client.crt -outform DER | sha256sum
+```
 
-   Use the first field. Only public fingerprints need to be shared. On client
-   certificate renewal, update the fingerprint on both Caddy hosts and reload.
-4. Add **one** site import to the existing Caddyfile on each machine:
-   `import /opt/prod/bmconhub/deploy/caddy/primary.caddy` on Wintermute or
-   `import /opt/prod/bmconhub/deploy/caddy/replica.caddy` on Neuromancer.
-   Validate the whole Caddyfile, then reload the existing service:
+Use the first field. Only public fingerprints need to be shared. On client
+certificate renewal, update the fingerprint on both Caddy hosts and reload.
 
-   ```sh
-   sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
-   ```
+Add **one** site import to the existing Caddyfile on each machine:
+`import /opt/prod/bmconhub/deploy/caddy/primary.caddy` on Wintermute or
+`import /opt/prod/bmconhub/deploy/caddy/replica.caddy` on Neuromancer.
+Validate the whole Caddyfile, then reload the existing service:
+
+```sh
+sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
+```
 
 The policy uses the direct LAN peer address and a verified client certificate;
 an unrelated IPA-issued certificate gets no access. Only Sally's certificate
