@@ -44,14 +44,14 @@ Caddy connects to host loopback port **52000**; Distribution 3 listens on
 **52000** inside the container. Neuromancer mounts its image store read-only
 inside Podman; host-side rsync can still write it.
 
-## Generate FreeIPA Certificates
+## Generate FreeIPA certificates
 
 Use the lab's FreeIPA certificate enrollment process. Issue each Caddy host a
 server certificate with **all DNS names for that host** in its SANs. Issue
 three separate TLS **client** certificates: the publisher on Sally and one
 reader per K3s node. Keep private keys on their respective machines.
 
-## Install Caddy Certificates
+## Install Caddy certificates
 
 On each Caddy host put its server chain and key in
 `/etc/caddy/bmconhub/server.crt` and `server.key` (key readable by Caddy,
@@ -88,13 +88,8 @@ lookup. Do not expose the backend port to the LAN.
 Put the IPA CA, publisher certificate and private key in the Podman user's
 `~/.config/containers/certs.d/registry.lab.osoyalce.com/` as `ca.crt`,
 `client.cert` and `client.key` respectively. Keep the key mode 0600.
-From an application's build directory:
 
-```sh
-image=registry.lab.osoyalce.com/bmdynip:1.0.0
-podman build -t "$image" .
-podman push "$image"
-```
+From an application's build directory:
 
 ## Pull from K3s
 
@@ -110,6 +105,14 @@ containers:
   - name: bmdynip
     image: registry.lab.osoyalce.com/bmdynip:1.0.0
     imagePullPolicy: IfNotPresent
+```
+
+## Building images
+
+```sh
+image=registry.lab.osoyalce.com/bmdynip:1.0.0
+podman build -t "$image" .
+podman push "$image"
 ```
 
 ## Copy images to Neuromancer
