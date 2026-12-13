@@ -1,0 +1,10 @@
+registry.lab.osoyalce.com, registry-primary.lab.osoyalce.com {
+	import /etc/caddy/bmconhub/access.caddy
+
+	route {
+		respond @outside 403
+		reverse_proxy @publisher 127.0.0.1:52000
+		reverse_proxy @pull 127.0.0.1:52000
+		respond 403
+	}
+}

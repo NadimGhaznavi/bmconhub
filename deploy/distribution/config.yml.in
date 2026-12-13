@@ -1,0 +1,15 @@
+version: 0.1
+storage:
+  filesystem:
+    rootdirectory: /var/lib/registry
+  maintenance:
+    readonly:
+      enabled: @READ_ONLY@
+    uploadpurging:
+      enabled: @PURGE_UPLOADS@
+      age: 168h
+      interval: 24h
+      dryrun: false
+http:
+  addr: ":52000"
+  relativeurls: true

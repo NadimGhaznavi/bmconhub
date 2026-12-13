@@ -1,0 +1,17 @@
+[Unit]
+Description=Bear & Moose container registry
+RequiresMountsFor=/exports/disk1
+ConditionPathIsMountPoint=/exports/disk1
+
+[Container]
+Image=docker.io/library/registry:3
+PublishPort=127.0.0.1:52000:52000
+Volume=/opt/prod/bmconhub/conf/registry.yml:/etc/distribution/config.yml:ro,Z
+Volume=/exports/disk1/bmconhub-registry:/var/lib/registry:@MOUNT_MODE@,Z
+
+[Service]
+Restart=on-failure
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target

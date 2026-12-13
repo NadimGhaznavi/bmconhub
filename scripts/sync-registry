@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Run on Wintermute, after pushes/garbage collection finish.
+set -euo pipefail
+disk=/exports/disk1
+store=$disk/bmconhub-registry
+replica=neuromancer.lab.osoyalce.com
+if ! mountpoint -q "$disk" || [[ ! -d "$store" ]]; then
+    echo "Registry source disk or directory not mounted/present" >&2
+    exit 1
+fi
+# Check the destination in the same SSH session that starts its receiver.
+exec rsync -a --no-owner --no-group --delay-updates \
+    -e 'ssh -o BatchMode=yes -o StrictHostKeyChecking=yes' \
+    --rsync-path='mountpoint -q /exports/disk1 && test -d /exports/disk1/bmconhub-registry && exec rsync' \
+    "$store/" "$replica:$store/"

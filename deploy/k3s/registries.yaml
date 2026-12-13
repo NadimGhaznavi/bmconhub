@@ -1,0 +1,15 @@
+mirrors:
+  "registry.lab.osoyalce.com":
+    endpoint:
+      - "https://registry-primary.lab.osoyalce.com"
+      - "https://registry-replica.lab.osoyalce.com"
+configs:
+  "registry-primary.lab.osoyalce.com":
+    tls: &bmconhub_tls
+      ca_file: /etc/ipa/ca.crt
+      cert_file: /etc/rancher/k3s/bmconhub/client.crt
+      key_file: /etc/rancher/k3s/bmconhub/client.key
+  "registry-replica.lab.osoyalce.com":
+    tls: *bmconhub_tls
+  "registry.lab.osoyalce.com":
+    tls: *bmconhub_tls

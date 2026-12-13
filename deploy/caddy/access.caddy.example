@@ -1,0 +1,20 @@
+tls /etc/caddy/bmconhub/server.crt /etc/caddy/bmconhub/server.key {
+	client_auth {
+		mode require_and_verify
+		trusted_ca_cert_file /etc/ipa/ca.crt
+	}
+}
+
+# Use the actual LAN CIDR(s), not the Caddy host's public interfaces.
+@outside not remote_ip LAB_CIDR
+
+@publisher {
+	path /v2/*
+	method GET HEAD POST PATCH PUT
+	vars {http.request.tls.client.fingerprint} SALLY_FINGERPRINT
+}
+@pull {
+	path /v2/*
+	method GET HEAD
+	vars {http.request.tls.client.fingerprint} WINTERMUTE_FINGERPRINT NEUROMANCER_FINGERPRINT
+}
