@@ -5,6 +5,8 @@ A LAN-only Bear & Moose container registry for K3s. Sally publishes to
 image name, trying Wintermute first and Neuromancer second. Neither registry
 depends on K3s or a shared disk.
 
+[Quick guide: publish and pull container images](https://nadimghaznavi.github.io/bmconhub/)
+
 These DNS entries must already exist for IPv4 and IPv6 zones.
 
 | Host | FreeIPA DNS names | Role |

@@ -10,6 +10,11 @@
       "source_commit": "7554b12a17332876f69d845fa752c4945cf6a3a0",
       "spec_version": "0.1.0"
     },
+    "bmforge-github-pages": {
+      "sha256": "4c9e85aadfafdc7d241a6f69d5f7e0197715eea28754966bc2875e8feb9811be",
+      "source_commit": "4d3549b6f0f2c3b53f9b0891d705464ac16c3643",
+      "spec_version": "0.1.0"
+    },
     "bmforge-graphics": {
       "sha256": "a115dc1c06d0b4f58ff34d606949803dbf8021a4fb32aa14b0a265360c41e1cc",
       "source_commit": "4d3549b6f0f2c3b53f9b0891d705464ac16c3643",
