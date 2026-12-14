@@ -1,0 +1,12 @@
+**
+!Containerfile
+!bmconhub/
+!bmconhub/**
+!pages/
+!pages/images/
+!pages/images/bmconhub-logo.png
+!deploy/
+!deploy/catalog/
+!deploy/catalog/requirements.txt
+**/__pycache__/
+**/*.pyc

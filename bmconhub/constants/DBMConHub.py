@@ -8,7 +8,9 @@ class DBMConHub:
     CMDB_SUPPLIER: Final[str] = "Nadim-Daniel"
     CMDB_CODENAME: Final[str] = "Initial development"
     CMDB_COMPONENTS = ()
-    CMDB_DATABASES = ()
+    CMDB_DATABASES = (("MariaDB", "bmconhub"),)
     # Declare every owned listener; runtime defaults must use these bindings.
-    CMDB_NETWORK: Final[tuple[tuple[str, str, int], ...]] = (("registry", "127.0.0.1", 52000),)
+    CMDB_NETWORK: Final[tuple[tuple[str, str, int], ...]] = (
+        ("registry", "127.0.0.1", 52000), ("catalog", "0.0.0.0", 8080),
+    )
     BASE_DIR: Final[str] = "/opt/prod/bmconhub"

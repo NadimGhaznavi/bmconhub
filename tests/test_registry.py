@@ -87,6 +87,7 @@ class RegistryIntegration(unittest.TestCase):
                 proc = launch(stack, work, [REGISTRY, 'serve', str(config)], backend)
                 if not replica:
                     primary_process = proc
+                    primary_backend = backend
                 front[role] = free_port()
                 site = (ROOT / f'deploy/caddy/{role}.caddy').read_text()
                 site = site[site.index(' {'):].replace('/etc/caddy/bmconhub/access.caddy', str(work/'access.caddy'))
@@ -132,6 +133,31 @@ class RegistryIntegration(unittest.TestCase):
                 'mediaType': 'application/vnd.oci.image.config.v1+json', 'digest': digest, 'size': len(content)}}).encode()
             path = '/v2/demo/manifests/v1'
             self.assertEqual(request('primary', 'sally', 'PUT', path, manifest, media)[0], 201)
+            # Exercise the pod's real read-only inventory path (no node key in the client).
+            from bmconhub.interface.registry import Registry, SocketConnection
+            reader = work / 'reader.sock'
+            probe_port = free_port()
+            config = work / 'catalog.caddy'
+            policy = (ROOT / 'deploy/caddy/catalog-socket.caddy').read_text()
+            config.write_text('{\n admin off\n auto_https off\n}\n'
+                              + f'http://127.0.0.1:{probe_port} {{\n respond 200\n}}\n'
+                              + policy.replace('/run/bmconhub-catalog/registry.sock', str(reader))
+                              .replace('127.0.0.1:52000', f'127.0.0.1:{primary_backend}'))
+            launch(stack, work, ['caddy', 'run', '--config', str(config), '--adapter', 'caddyfile'], probe_port)
+            catalog = Registry(str(reader))
+            self.assertEqual(catalog.repositories(), ['demo'])
+            self.assertEqual(catalog.tags('demo'), ['v1'])
+            self.assertEqual(catalog.manifest('demo', 'v1')[0], 'sha256:' + sha256(manifest).hexdigest())
+            if os.environ.get("BMCONHUB_TEST_CATALOG_DB") == "1":
+                from test_catalog_db import verify_incident_lookup
+                verify_incident_lookup(self, work, catalog, front["primary"], sha256(manifest).hexdigest())
+            for method, target in [('PUT', path), ('DELETE', path), ('GET', '/v2/demo/blobs/'+digest)]:
+                conn = SocketConnection(str(reader))
+                try:
+                    conn.request(method, target)
+                    self.assertEqual(conn.getresponse().status, 403)
+                finally:
+                    conn.close()
             subprocess.run(['rsync', '-a', '--delay-updates', str(work/'primary')+'/', str(work/'replica')+'/'], check=True)
             primary_proxy.terminate()
             primary_proxy.wait(timeout=10)

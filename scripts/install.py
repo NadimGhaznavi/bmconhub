@@ -8,14 +8,15 @@ import os
 from pathlib import Path, PurePosixPath
 import shutil
 import subprocess
+import sys
 import tempfile
 
 
 BMFORGE_COMPONENT = {"id": "bmforge.installation", "spec_version": "0.1.3"}
 
 PROJECT_NAME = "BMConHub"
-COPY_TREES = ("bmconhub", "deploy")
-COPY_FILES = ("scripts/sync-registry",)
+COPY_TREES = ("deploy/caddy", "deploy/distribution", "deploy/k3s", "deploy/quadlet")
+COPY_FILES = ("bmconhub/constants/DBMConHub.py", "scripts/sync-registry")
 DISK = Path("/exports/disk1")
 UNIT = Path("/etc/containers/systemd/bmconhub-registry.container")
 SERVICE = "bmconhub-registry.service"
@@ -239,7 +240,20 @@ class Installation:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+    if sys.argv[2:3] in (["catalog"], ["catalog-socket"]):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        from scripts.catalog_install import lifecycle, socket_group
+        try:
+            if sys.argv[2] == "catalog":
+                lifecycle(sys.argv[1], sys.argv[3:])
+            elif sys.argv[1] == "install":
+                socket_group(sys.argv[3:])
+            else:
+                raise ValueError("Use install.sh catalog-socket to configure the host group")
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+            raise SystemExit(f"Catalog {sys.argv[1]} failed: {error}") from None
+        return
+    parser = argparse.ArgumentParser(description=__doc__, epilog="For the K3s catalog use: %(prog)s ACTION catalog --help")
     parser.add_argument('action', choices=('install', 'upgrade', 'uninstall'))
     parser.add_argument('--role', choices=ROLES, help="Required on first install")
     parser.add_argument('--check', action='store_true', help="Check prerequisites without changes")

@@ -23,17 +23,7 @@ clients by certificate, so there is no username, password, or login command.
 private key (`client.key`, mode `0600`) in
 `~/.config/containers/certs.d/registry.lab.osoyalce.com/`.
 
-From the directory containing your Containerfile or Dockerfile, build and push
-the image. Replace `bmdynip:1.0.0` with your image name and version:
-
-```sh
-image=registry.lab.osoyalce.com/bmdynip:1.0.0
-podman build -t "$image" .
-podman push "$image"
-```
-
-If you already built the image locally, use `podman tag bmdynip:1.0.0 "$image"`
-instead of the build command, then push. Only the primary (Wintermute) accepts writes.
+Build from the publishing project's clean GitHub **release tag** and use that exact tag for the image. Follow the project's versioned operator runbook, then [verify the push digest and record the release, source commit and runbook](https://github.com/NadimGhaznavi/bmconhub/blob/main/docs/catalog-operations.md#publish-and-record-provenance). Only Sally publishes, and only Wintermute accepts writes. Never overwrite a published release tag.
 
 ## Pull on a K3s node
 

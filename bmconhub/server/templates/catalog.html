@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="{{ locale }}">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ t(text.TITLE) }} · BMConHub</title>
+  <link rel="icon" href="logo.png"><link rel="stylesheet" href="catalog.css"><script defer src="copy.js"></script>
+</head>
+<body>
+<header><div class="bar"><a class="brand" href="./?lang={{ locale }}"><img src="logo.png" alt="">BMConHub</a>
+  <span class="registry">{{ registry }}</span></div></header>
+<main>
+  <div class="heading"><h1>{{ t(text.TITLE) }}</h1><span class="node">{{ t(text.SOURCE, node=node) }}</span></div>
+  {% if node.split('.')[0] == 'neuromancer' %}<p class="notice">{{ t(text.REPLICA) }}</p>{% endif %}
+  <form method="get" action="./">
+    <label for="q">{{ t(text.SEARCH) }}</label>
+    <div class="search"><input id="q" type="search" name="q" value="{{ query }}" placeholder="{{ t(text.HINT) }}"><button>{{ t(text.FIND) }}</button></div>
+    {% if languages|length > 1 %}<label>{{ t(text.LANGUAGE) }} <select name="lang">{% for lang in languages %}<option {% if lang == locale %}selected{% endif %}>{{ lang }}</option>{% endfor %}</select></label>
+    {% else %}<input type="hidden" name="lang" value="{{ locale }}">{% endif %}
+  </form>
+  {% if db_error %}<p role="status" class="notice">{{ t(text.METADATA_ERROR) }}</p>{% endif %}
+  {% if registry_error %}<p role="alert" class="notice">{{ t(text.INCOMPLETE) }}</p>{% endif %}
+  {% if selected or query %}<a class="back" href="./?lang={{ locale }}">← {{ t(text.BACK) }}</a>{% endif %}
+  {% if missing %}<p>{{ t(text.MISSING) }}</p>{% endif %}
+  {% if selected and images %}
+    {% set image = images[0] %}
+    <h2>{{ image.name }}</h2>
+    {% if image.description %}<p>{{ image.description }}</p>{% endif %}
+    {% if image.owner %}<p>{{ t(text.OWNER) }}: {{ image.owner }}</p>{% endif %}
+    {% if image.notes %}<p class="note">{{ t(text.NOTES) }}: {{ image.notes }}</p>{% endif %}
+  {% elif images %}
+    <section><h2>{{ t(text.IMAGES) }} <small>{{ images|length }}</small></h2>
+    <table><thead><tr><th>{{ t(text.IMAGE) }}</th><th>{{ t(text.DESCRIPTION) }}</th><th>{{ t(text.OWNER) }}</th></tr></thead>
+    <tbody>{% for image in images %}<tr><td><a href="?repo={{ image.name|urlencode }}&amp;lang={{ locale }}">{{ image.name }}</a></td><td>{{ image.description or '—' }}</td><td>{{ image.owner or '—' }}</td></tr>{% endfor %}</tbody></table></section>
+  {% endif %}
+  {% macro links(r) %}
+    <div class="links"><a href="{{ r.project_url }}/releases/tag/{{ r.tag }}">{{ t(text.GITHUB) }}</a>
+    <a href="{{ r.project_url }}/commit/{{ r.git_commit }}">{{ t(text.COMMIT) }} <code>{{ r.git_commit[:12] }}</code></a>
+    <a href="{{ r.runbook_url }}">{{ t(text.RUNBOOK) }}</a></div>
+  {% endmacro %}
+  {% if tags %}
+    <section><h2>{{ t(text.RELEASES) if selected else t(text.DIGEST_MATCH) }} <small>{{ tags|length }}</small></h2>
+    {% for row in tags %}<article><h3>{{ row.name }}<span>:{{ row.tag }}</span></h3>
+    <p class="digest">{{ t(text.DIGEST) }} <code>{{ row.digest }}</code></p>
+    {% if row.release %}{{ links(row.release) }}{% elif not db_error %}<p class="muted">{{ t(text.MISMATCH) if row.mismatch else t(text.UNKNOWN) }}</p>{% endif %}
+    <details><summary>{{ t(text.PULL) }}</summary><div class="command"><code>podman pull {{ registry }}/{{ row.name }}@{{ row.digest }}</code>
+    <button type="button" hidden data-copied="{{ t(text.COPIED) }}">{{ t(text.COPY) }}</button></div></details>
+    </article>{% endfor %}</section>
+  {% elif not registry_error and not missing and not archived and (not images or selected) %}
+    <p>{{ t(text.NO_TAGS) if selected else t(text.EMPTY) }}</p>
+  {% endif %}
+  {% if archived %}<section><h2>{{ t(text.HISTORICAL) }}</h2>{% for r in archived %}<article><h3>{{ r.repository }}:{{ r.tag }}</h3><code>{{ r.digest }}</code>{{ links(r) }}</article>{% endfor %}</section>{% endif %}
+</main></body></html>

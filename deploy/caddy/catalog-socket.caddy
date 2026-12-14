@@ -1,0 +1,12 @@
+# Import at top level on each registry host. No TCP listener or client key.
+http://:52001 {
+	bind unix//run/bmconhub-catalog/registry.sock
+	@inventory {
+		method GET HEAD
+		path_regexp catalog ^/v2/(_catalog|[a-z0-9]+([._-]+[a-z0-9]+)*(/[a-z0-9]+([._-]+[a-z0-9]+)*)*/(tags/list|manifests/[A-Za-z0-9_.:-]+))$
+	}
+	route {
+		reverse_proxy @inventory 127.0.0.1:52000
+		respond 403
+	}
+}

@@ -7,6 +7,8 @@ depends on K3s or a shared disk.
 
 [Quick guide: publish and pull container images](https://nadimghaznavi.github.io/bmconhub/)
 
+The **[image catalog and operator runbook](docs/catalog-operations.md)** covers browsing repositories, resolving a K3s digest to the exact source and build instructions, publishing from Sally, and deploying the read-only dashboard to K3s. The registry remains authoritative; MariaDB stores optional metadata. On Sally, `scripts/install.sh catalog --help` lists credential provisioning and deployment options. Routine catalog upgrades use `scripts/upgrade.sh catalog` without DBA credentials. The primary/replica installation below is independent.
+
 These DNS entries must already exist for IPv4 and IPv6 zones.
 
 | Host | FreeIPA DNS names | Role |
@@ -91,7 +93,7 @@ Put the IPA CA, publisher certificate and private key in the Podman user's
 `~/.config/containers/certs.d/registry.lab.osoyalce.com/` as `ca.crt`,
 `client.cert` and `client.key` respectively. Keep the key mode 0600.
 
-From an application's build directory:
+Use the publishing project's tagged operator runbook and the [publish, verify and record procedure](docs/catalog-operations.md#publish-and-record-provenance). Never reuse a release tag for another build.
 
 ## Pull from K3s
 
@@ -107,14 +109,6 @@ containers:
   - name: bmdynip
     image: registry.lab.osoyalce.com/bmdynip:1.0.0
     imagePullPolicy: IfNotPresent
-```
-
-## Building images
-
-```sh
-image=registry.lab.osoyalce.com/bmdynip:1.0.0
-podman build -t "$image" .
-podman push "$image"
 ```
 
 ## Copy images to Neuromancer
@@ -162,7 +156,7 @@ and the image disk alone.
 
 ## Local checks
 
-Run `python3 -B -m unittest discover -s tests -v`. To include the live local
+For catalog tests, create a Python 3.13 virtual environment and install the [locked dependencies](deploy/catalog/requirements.txt) as shown in the [runbook](docs/catalog-operations.md#build-from-a-github-release-on-sally), then run `python -B -m unittest discover -s tests -v`. To include the live local
 integration test, set `BMCONHUB_TEST_REGISTRY` to an absolute Distribution 3
 executable path and have Caddy, OpenSSL and rsync on PATH. It publishes a small
 OCI manifest and blob over mTLS, syncs disposable stores, stops the primary,

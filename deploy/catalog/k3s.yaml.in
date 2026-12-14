@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bmconhub-catalog
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: bmconhub-catalog}
+  template:
+    metadata:
+      annotations:
+        bmconhub/group: @GROUP@
+        bmconhub/reader-secret: @READER_SECRET@
+        bmconhub/reader-host: @READER_HOST@
+        bmconhub/db-host: @DB_HOST@
+        bmconhub/db-port: @DB_PORT@
+      labels: {app: bmconhub-catalog}
+    spec:
+      automountServiceAccountToken: false
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values: [wintermute, neuromancer]
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values: [wintermute]
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        supplementalGroups: [@SOCKET_GID@]
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: catalog
+          image: registry.lab.osoyalce.com/bmconhub:@RELEASE_TAG@@@MANIFEST_DIGEST@
+          args: ["--node", "$(NODE_NAME)"]
+          ports: [{name: http, containerPort: 8080}]
+          env:
+            - name: NODE_NAME
+              valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+            - {name: DB_HOST, value: @DB_HOST@}
+            - {name: DB_PORT, value: @DB_PORT@}
+            - name: DB_USER
+              valueFrom: {secretKeyRef: {name: @READER_SECRET@, key: username}}
+            - name: DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: @READER_SECRET@, key: password}}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          # Keep browsing available when only MariaDB fails. /health reports dependencies.
+          readinessProbe: {tcpSocket: {port: http}}
+          volumeMounts:
+            - {name: inventory, mountPath: /run/bmconhub-catalog, readOnly: true}
+            - {name: ipa-ca, mountPath: /etc/ipa, readOnly: true}
+      volumes:
+        - name: inventory
+          hostPath: {path: /run/bmconhub-catalog, type: Directory}
+        - name: ipa-ca
+          configMap: {name: bmconhub-ca}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bmconhub-catalog
+spec:
+  selector: {app: bmconhub-catalog}
+  ports: [{name: http, port: 80, targetPort: http}]
