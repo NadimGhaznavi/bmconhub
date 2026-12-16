@@ -61,8 +61,9 @@ class RegistryLifecycle(unittest.TestCase):
         self.assertFalse((self.base/install.VERSION_MARKER).exists())
         self.run.return_value.stdout = '{}'
         self.inst.apply('install', 'primary')
-        self.inst.metadata['VERSION'] = '0.0.1'
+        installed_version = self.inst.metadata['VERSION']
+        self.inst.metadata['VERSION'] = installed_version + '-test'
         self.run.side_effect = subprocess.CalledProcessError(1, 'systemctl')
         with self.assertRaises(subprocess.CalledProcessError):
             self.inst.apply('upgrade', None)
-        self.assertEqual((self.base/install.VERSION_MARKER).read_text().strip(), '0.0.0')
+        self.assertEqual((self.base/install.VERSION_MARKER).read_text().strip(), installed_version)
