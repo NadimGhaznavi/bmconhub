@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-16 @ 17:14
+
+### Summary
+
+Release builds now check failed upgrades against the installed release version instead of assuming the original development version.
+
+### Fixed
+
+- Corrected the lifecycle test that stopped Sally’s first tagged build before image publication. A failed upgrade must still leave the last successful version marker unchanged.
+
 ## [0.1.0] - 2026-12-16 @ 06:11
 
 ### Summary
