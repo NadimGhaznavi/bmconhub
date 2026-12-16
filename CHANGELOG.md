@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-16 @ 06:11
+
 ### Summary
 
 BMConHub provisions a Distribution 3 primary and a pull-only replica for the lab, with a read-only K3s catalog for tracing published image digests back to their GitHub releases and build instructions. Sally can now publish a tagged release with one command and resume recording its digest without pushing the image again.
