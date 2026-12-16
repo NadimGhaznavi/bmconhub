@@ -45,6 +45,13 @@ def main():
     store.add_argument("--writer-file", type=Path)
     store.add_argument("--writer-vault", help="Standard FreeIPA user vault of the publisher on Sally")
     args = parser.parse_args()
+    # The standard publisher invokes this CLI without store flags. Environment
+    # selectors are names/paths, never values, and explicit CLI choices win.
+    if not (args.writer_file or args.writer_vault):
+        args.writer_file = os.environ.get("BMCONHUB_WRITER_FILE")
+        args.writer_vault = os.environ.get("BMCONHUB_WRITER_VAULT")
+        if args.writer_file and args.writer_vault:
+            parser.error("Select one publisher credential source, not both file and vault")
 
     def git(*arguments):
         return subprocess.check_output(["git", "-C", args.checkout, *arguments], text=True).strip()

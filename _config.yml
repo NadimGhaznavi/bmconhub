@@ -35,6 +35,8 @@ include:
   - pages
 exclude:
   - Containerfile
+  - container.json
+  - credentials.json
   - docs
   - CHANGELOG.md
   - bmconhub

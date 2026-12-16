@@ -40,11 +40,13 @@ scripts/install.sh catalog "${target[@]}" "${db[@]}" "${admin[@]}" "${writer[@]}
 
 | Identity | Provisioning result |
 | --- | --- |
-| Dashboard reader | TLS-required login; `SELECT` on both catalog tables. Its generated credential goes directly into the namespace's `bmconhub-metadata-reader` Secret. |
+| Dashboard reader | TLS-required login; `SELECT` on both catalog tables. Its generated credential goes directly into the namespace’s `bmconhub-metadata-reader` Secret. K3s projects only its username and password as read-only files for the catalog; neither value is injected into the pod environment. |
 | Sally's recorder | Separate TLS-required login; `INSERT, SELECT` on `catalog_release` only. Its credential stays in the selected publisher file or IPA vault, never in the reader Secret. |
 | Metadata maintainer | Optionally append `--maintainer 'login@account-host'` to the install command (repeatable). Grants `SELECT, INSERT, UPDATE` only on `catalog_image` to an **existing** named MariaDB login without changing its authentication. |
 
 No generated password is printed, supplied in command arguments, or copied by the operator. Existing manual accounts can be selected with `--reader-user`, `--reader-secret`, `--writer-user` and `--writer-file`. Adoption requires the matching retained credential and scoped TLS-required native login; the publisher JSON contains the string fields `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_CA`. If the old writer used only environment variables, keep using it for old publications or provision a new dedicated recorder account; the installer will not reset an unknown password.
+
+For a read-only credential inventory on Sally, run `scripts/credentials.sh catalog status "${target[@]}" "${db[@]}" "${admin[@]}" "${writer[@]}"`. Replace `status` with `verify` to require the retained reader and publisher credentials, exact SQL grants, matching CA delivery and a successful writer login. Neither command creates missing resources or requests deployment rights. Only rollout can verify the reader from its actual pod egress. `scripts/credentials.sh catalog provision` with those same arguments delegates to the existing provision-only installer; add `--check` for a preview. The plain `scripts/credentials.sh` commands operate on the separate native/container resource declaration, not these catalog accounts.
 
 Descriptions are independent of publications. For example, as a metadata maintainer:
 
@@ -56,89 +58,18 @@ ON DUPLICATE KEY UPDATE description=VALUES(description), owner=VALUES(owner), no
 
 ## Build from a GitHub release on Sally
 
-Use Bash, Git, Podman (validated with 5.4.2), curl, flock, and Python 3.13 with venv. Use the **exact existing GitHub release tag**, including a leading `v` if present; do not derive it from the current branch. It must also be a valid container tag. If no such release exists, a local build is fine, but do not publish it as a release.
-
-In one shell, starting outside the development checkout:
-
-```bash
-set -euo pipefail
-read -rp 'BMConHub GitHub release tag: ' tag
-[[ $tag =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]
-work=$(mktemp -d)
-project=NadimGhaznavi/bmconhub
-git clone --branch "$tag" --depth 1 "https://github.com/$project.git" "$work/src"
-cd "$work/src"
-commit=$(git rev-parse --verify "refs/tags/$tag^{commit}")
-test "$(git rev-parse HEAD)" = "$commit"
-test -z "$(git status --porcelain)"
-registry=registry.lab.osoyalce.com
-repository=bmconhub
-image="$registry/$repository:$tag"
-epoch=$(git show -s --format=%ct "$commit")
-
-python3.13 -m venv "$work/venv"
-py="$work/venv/bin/python"
-"$py" -m pip install --only-binary=:all: --require-hashes -r deploy/catalog/requirements.txt
-"$py" -B -m unittest discover -s tests -v
-```
-
-For the build below, verify the target with `kubectl get nodes -L kubernetes.io/arch` from your cluster administration shell. The command targets **linux/amd64**; for arm64-only nodes use `linux/arm64`. For mixed architectures publish a multi-platform index instead of promising either node can run a single-platform build. The [Containerfile](../Containerfile) pins the Python base by digest; the [wheel lock](../deploy/catalog/requirements.txt) pins versions and hashes for both architectures.
-
-```bash
-platform=linux/amd64
-podman build --format oci --platform "$platform" --timestamp "$epoch" \
-  --label "org.opencontainers.image.source=https://github.com/$project" \
-  --label "org.opencontainers.image.version=$tag" \
-  --label "org.opencontainers.image.revision=$commit" -t "$image" .
-podman run --rm --read-only --network none "$image" --help
-podman version > "$work/podman-version.txt"
-```
-
-The help smoke check exercises the packaged entry point without production credentials. For a full pre-release integration test, run the test suite with `BMCONHUB_TEST_REGISTRY` pointing to a disposable Distribution 3 executable (Caddy, OpenSSL and rsync on PATH). Set `BMCONHUB_TEST_CATALOG_DB=1` **only** with a disposable TLS MariaDB schema and fixture credentials in `DB_HOST`, `DB_PORT`, `DB_CA`, `DB_USER` and `DB_PASSWORD`; that test inserts and removes its own fixture. For the account-provisioning test, additionally set `BMCONHUB_TEST_PROVISION_DBA` to a private DBA option file for that same disposable fixture; it creates and removes dedicated test logins. Never point these integration-test settings at the lab. The ordinary test suite requires neither a lab database nor a live registry.
+Use the [container runbook](container.md) for prerequisites, release tests and build inputs. The release tag must exist on GitHub and match the image tag exactly. A local test build does not constitute a publication.
 
 ## Publish and record provenance
 
-Sally already has the [publisher credentials](../README.md#publish-from-sally). All publishers on Sally should use the same lock for a repository/tag. Distribution's tag API is not a compare-and-set operation; the lock coordinates this procedure, not arbitrary other clients. Never overwrite a published release tag.
+From a BMConHub checkout on Sally, use the [standard publisher](../scripts/publish-container.sh). For other repositories, run **their** publisher from **their** checkout. Each supplies its own tagged recipe, tests and runbook; Sally supplies the existing shared recorder and publisher identity.
 
 ```bash
-receipts="$HOME/.local/state/bmconhub/publications/$repository/$tag"
-mkdir -p -m 0700 "$receipts"
-exec 9>"$receipts/publish.lock"
-flock -x 9
-certs="$HOME/.config/containers/certs.d/$registry"
-manifest="https://$registry/v2/$repository/manifests/$tag"
-accept='application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json'
-status=$(curl --silent --show-error --cacert "$certs/ca.crt" --cert "$certs/client.cert" \
-  --key "$certs/client.key" -H "Accept: $accept" -o /dev/null -w '%{http_code}' -I "$manifest")
-printf '%s\n' "$project" "$commit" "$platform" "$epoch" > "$work/build-inputs"
-if test -e "$receipts/build-inputs"; then
-  cmp "$work/build-inputs" "$receipts/build-inputs"
-fi
-case "$status" in
-  404) test ! -e "$receipts/digest"
-       cp "$work/build-inputs" "$work/podman-version.txt" "$receipts/"
-       podman push --digestfile "$receipts/digest" "$image" ;;
-  200) echo 'Tag already exists: verify the saved push receipt; do not push again.'
-       cmp "$work/build-inputs" "$receipts/build-inputs"
-       test -s "$receipts/digest" ;;
-  *) echo "Registry check failed: HTTP $status" >&2; exit 1 ;;
-esac
-digest=$(cat "$receipts/digest")
-[[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]
-podman pull "$registry/$repository@$digest"
+scripts/publish-container.sh "$tag"
+digest=$(cat "$HOME/.local/state/bmconhub/publications/bmconhub/$tag/digest")
 ```
 
-From the same clean release checkout on Sally, use the provisioned publisher credential. Pass the same `writer` option array as above (empty for the default file). Explicit file/vault selection takes precedence; the recorder still supports an existing `DB_USER`/`DB_PASSWORD` environment for older setups. Leave those variables unset when using the default file.
-
-```bash
-"$py" scripts/record-publication "${writer[@]}" --checkout "$PWD" --repository "$repository" \
-  --tag "$tag" --digest "$digest" --github-project "$project" --runbook docs/catalog-operations.md
-flock -u 9
-```
-
-The recorder verifies the checkout, Git tag, GitHub origin, runbook at that commit, and the *live tag digest* over Sally's existing mTLS connection. Identical retries succeed; conflicting provenance is not overwritten. If MariaDB was down after a successful push, rerun the recording step with the saved receipt—**do not rebuild or repush**. If a tag already exists without a receipt, reconcile it with the original publication evidence instead of claiming it was this build. Preserve the receipt, tool versions and inputs with the release. The manifest digest identifies the exact artifact; rebuilding with different tools is not proof of byte-for-byte identity.
-
-For other projects, follow **their own release's build and test runbook**, use their release tag as the image tag, and use this same push/verify/record procedure. Invoke the recorder from the BMConHub tools checkout with `--checkout` pointing at the publishing project's clean checkout and `--runbook` relative to **that project's** root. No changes to older images are necessary; missing records are labeled rather than inferred.
+Use the digest for deployment **only after the publisher succeeds**. On a recorder outage, rerun with the same tag; do not rebuild or manually push over an existing tag. Old receipts can be reused only when the build inputs match. Publications already recorded against a different runbook (including this file) remain immutable; do not rewrite their history.
 
 ## Enable inventory reads on both existing registry hosts
 
@@ -188,7 +119,7 @@ Wintermute is preferred; on Neuromancer the page explicitly labels the replica v
 
 ### Routine upgrades, retries and rotation
 
-For the next release use `scripts/upgrade.sh catalog "${target[@]}" --tag "$tag" --digest "$digest"` (also accepts `--check`). Upgrades reuse the Deployment's recorded database endpoint, group, Secret reference and reader account host. They do not require a DBA ticket, read secret values, or touch grants. For a legacy manually applied Deployment, use catalog **install** first to validate and record those settings. Roll back a workload change with `kubectl --context "$context" -n "$ns" rollout undo deployment/bmconhub-catalog` and verify health.
+For the next release use `scripts/upgrade.sh catalog "${target[@]}" --tag "$tag" --digest "$digest"` (also accepts `--check`). Upgrades reuse the Deployment's recorded database endpoint, group, Secret reference and reader account host. They do not require a DBA ticket, read secret values, or touch grants. The file-backed pod requires a dashboard image built with file-delivery support. The new image still accepts the previous environment-based manifest. To roll back to a pre-file-delivery image, restore its matching manifest/revision as well, not just the image field. For a legacy manually applied Deployment, use catalog **install** first to validate and record those settings. Roll back a workload change with `kubectl --context "$context" -n "$ns" rollout undo deployment/bmconhub-catalog` and verify health.
 
 If provisioning stops halfway, retry **install with the same inputs**. Credentials are durably retained before their SQL accounts are created. Missing grants can be reapplied; an existing account with an unknown/mismatched password, unexpected privileges, or different TLS policy is reported rather than reset. A failed rollout does not erase the credentials or metadata. Correct the reported prerequisite and retry.
 

@@ -117,11 +117,12 @@ class Cluster:
         self.run("rollout", "status", "deployment/" + APP, "--timeout=180s", label="Catalog rollout")
         # Authenticate from the real pod egress, not Sally, and exercise both read grants.
         probe = """from contextlib import closing
-import os, sys, urllib.request
+import sys, urllib.request
 from bmconhub.interface.metadata import Metadata
 with closing(Metadata().connect()) as db, db.cursor() as cur:
-    cur.execute('SELECT CURRENT_USER()')
-    if cur.fetchone()[0] != os.environ['DB_USER'] + '@' + sys.argv[1]:
+    cur.execute("SELECT CURRENT_USER(), SUBSTRING_INDEX(USER(), '@', 1)")
+    effective, username = cur.fetchone()
+    if effective != username + '@' + sys.argv[1]:
         sys.exit(1)
     cur.execute('SELECT repository FROM catalog_image LIMIT 0')
     cur.execute('SELECT digest FROM catalog_release LIMIT 0')
@@ -145,7 +146,7 @@ def reader_password(secret, username):
     return password
 
 
-def provision(args, cluster, db, store, has_namespace):
+def provision(args, cluster, db, store, has_namespace, *, credential_action=None):
     reader = reader_password(cluster.get("secret", args.reader_secret) if has_namespace else None, args.reader_user)
     saved = store.read()
     writer_settings = dict(DB_HOST=args.db_host, DB_PORT=str(args.db_port), DB_USER=args.writer_user, DB_CA=str(args.ca))
@@ -154,6 +155,17 @@ def provision(args, cluster, db, store, has_namespace):
     writer = saved["DB_PASSWORD"] if saved else None
     reader_missing = db.inspect(args.reader_user, args.reader_host, reader, READER_GRANTS)
     writer_missing = db.inspect(args.writer_user, args.writer_host, writer, WRITER_GRANTS)
+    if credential_action in ("status", "verify"):
+        ready = True
+        for role, retained, missing in (("reader", reader, reader_missing), ("publisher", writer, writer_missing)):
+            matches = bool(retained) and missing is not None and not any(missing.values())
+            print(f"{role}: {'credential and grants match' if matches else 'incomplete'}")
+            ready = ready and matches
+        if credential_action == "verify":
+            if not ready:
+                raise ValueError("Catalog credential delivery or SQL grants are incomplete")
+            db.verify_writer(args.writer_user, args.writer_host, writer)
+        return
     for user, host in args.maintainer:
         if not db.sql(f"SELECT 1 FROM mysql.user WHERE User='{user}' AND Host='{host}';").strip():
             raise ValueError(f"Named maintainer {user}@{host} is not an existing MariaDB identity")
@@ -224,14 +236,23 @@ def arguments(action, argv):
     return args
 
 
-def lifecycle(action, argv):
+def catalog_credentials(argv):
+    parser = argparse.ArgumentParser(prog="scripts/credentials.sh catalog",
+                                     description="Inspect or provision the catalog's separate reader and publisher.")
+    parser.add_argument("operation", choices=("status", "verify", "provision"))
+    operation = parser.parse_args(argv[:1]).operation
+    lifecycle("install", ["--provision-only", *argv[1:]], credential_action=operation)
+
+
+def lifecycle(action, argv, *, credential_action=None):
     args = arguments(action, argv)
     cluster = Cluster(args.context, args.namespace)
     print(f"Catalog {action}: context={cluster.context} namespace={cluster.namespace}")
     # Normal upgrades and removals need only namespaced workload access.
     has_namespace = action != "install" or bool(cluster.get("namespace", cluster.namespace))
-    deployed = cluster.workload("deployment") if has_namespace else None
-    service = cluster.workload("service") if has_namespace else None
+    inspect_workload = has_namespace and not getattr(args, "provision_only", False)
+    deployed = cluster.workload("deployment") if inspect_workload else None
+    service = cluster.workload("service") if inspect_workload else None
     if action == "uninstall":
         for kind, obj in (("deployments.apps", deployed), ("services", service)):
             if obj:
@@ -283,11 +304,18 @@ def lifecycle(action, argv):
         config = cluster.get("configmap", CA_MAP) if has_namespace else None
         if config and config.get("data", {}).get("ca.crt") != ca:
             raise ValueError("Existing CA ConfigMap differs; reconcile trust explicitly")
-        if not config:
+        inspecting = credential_action in ("status", "verify")
+        if inspecting and not config:
+            print("Catalog CA delivery: missing")
+            if credential_action == "verify":
+                raise ValueError("Catalog CA ConfigMap missing")
+        elif not config:
             cluster.require("create", "configmaps")
         db = Database(args.db_host, args.db_port, args.ca, args.dba_file, args.dba_user)
         with store.provisioning_lock():
-            provision(args, cluster, db, store, has_namespace)
+            provision(args, cluster, db, store, has_namespace, credential_action=credential_action)
+        if inspecting:
+            return
         if not args.check and not config:
             cluster.create("ConfigMap", CA_MAP, data={"ca.crt": ca})
         if args.provision_only:

@@ -1,0 +1,4 @@
+interface:
+  display_name: "BMForge Containerization"
+  short_description: "Build and publish release images to BMConHub"
+  default_prompt: "Use $bmforge-containerization to prepare this project’s release recipe and standard scripts. Keep runtime management separate."

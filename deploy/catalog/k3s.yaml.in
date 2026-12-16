@@ -36,6 +36,7 @@ spec:
         runAsNonRoot: true
         runAsUser: 65532
         runAsGroup: 65532
+        fsGroup: 65532
         supplementalGroups: [@SOCKET_GID@]
         seccompProfile: {type: RuntimeDefault}
       containers:
@@ -48,10 +49,7 @@ spec:
               valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
             - {name: DB_HOST, value: @DB_HOST@}
             - {name: DB_PORT, value: @DB_PORT@}
-            - name: DB_USER
-              valueFrom: {secretKeyRef: {name: @READER_SECRET@, key: username}}
-            - name: DB_PASSWORD
-              valueFrom: {secretKeyRef: {name: @READER_SECRET@, key: password}}
+            - {name: DB_CREDENTIALS_DIR, value: /run/secrets/bmconhub-reader}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -61,11 +59,19 @@ spec:
           volumeMounts:
             - {name: inventory, mountPath: /run/bmconhub-catalog, readOnly: true}
             - {name: ipa-ca, mountPath: /etc/ipa, readOnly: true}
+            - {name: reader, mountPath: /run/secrets/bmconhub-reader, readOnly: true}
       volumes:
         - name: inventory
           hostPath: {path: /run/bmconhub-catalog, type: Directory}
         - name: ipa-ca
           configMap: {name: bmconhub-ca}
+        - name: reader
+          secret:
+            secretName: @READER_SECRET@
+            defaultMode: 288  # 0440: root and pod fsGroup only
+            items:
+              - {key: username, path: username}
+              - {key: password, path: password}
 ---
 apiVersion: v1
 kind: Service

@@ -12,7 +12,7 @@ import sys
 import tempfile
 
 
-BMFORGE_COMPONENT = {"id": "bmforge.installation", "spec_version": "0.1.3"}
+BMFORGE_COMPONENT = {"id": "bmforge.installation", "spec_version": "0.2.0"}
 
 PROJECT_NAME = "BMConHub"
 COPY_TREES = ("deploy/caddy", "deploy/distribution", "deploy/k3s", "deploy/quadlet")
@@ -242,9 +242,11 @@ class Installation:
 def main() -> None:
     if sys.argv[2:3] in (["catalog"], ["catalog-socket"]):
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-        from scripts.catalog_install import lifecycle, socket_group
+        from scripts.catalog_install import catalog_credentials, lifecycle, socket_group
         try:
-            if sys.argv[2] == "catalog":
+            if sys.argv[1:3] == ["credentials", "catalog"]:
+                catalog_credentials(sys.argv[3:])
+            elif sys.argv[2] == "catalog":
                 lifecycle(sys.argv[1], sys.argv[3:])
             elif sys.argv[1] == "install":
                 socket_group(sys.argv[3:])
@@ -253,15 +255,62 @@ def main() -> None:
         except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
             raise SystemExit(f"Catalog {sys.argv[1]} failed: {error}") from None
         return
-    parser = argparse.ArgumentParser(description=__doc__, epilog="For the K3s catalog use: %(prog)s ACTION catalog --help")
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False,
+                                     epilog="For the K3s catalog use: %(prog)s ACTION catalog --help")
     parser.add_argument('action', choices=('install', 'upgrade', 'uninstall'))
+    parser.add_argument('profile', nargs='?', choices=('container-resources',),
+                        help="Manage the invoking user's container resource directory instead of the native backend")
     parser.add_argument('--role', choices=ROLES, help="Required on first install")
     parser.add_argument('--check', action='store_true', help="Check prerequisites without changes")
+    parser.add_argument('--dba-file', type=Path, help="Private client options for a declared dedicated login")
+    parser.add_argument('--decommission', action='store_true',
+                        help="On uninstall, confirm retirement of credentials owned by this profile")
     args = parser.parse_args()
-    if not args.check and os.geteuid() != 0:
+    if args.decommission and args.action != 'uninstall':
+        parser.error('--decommission requires uninstall')
+    if args.profile and args.role:
+        parser.error('--role is for the native registry only')
+    if not args.profile and not args.check and os.geteuid() != 0:
         parser.error('Run as root (except --check/--help)')
     try:
-        Installation(Path(__file__).resolve().parents[1]).apply(args.action, args.role, check=args.check)
+        root = Path(__file__).resolve().parents[1]
+        sys.path.insert(0, str(root))
+        from scripts import credentials
+        database = None
+        if args.profile:
+            from scripts import container_tool
+            cfg = container_tool.recipe(root)
+            if cfg['repository'] != credentials.PROJECT:
+                raise ValueError('Container recipe and credential manifest target different projects')
+            database = cfg['database']
+
+            def resources(check):
+                container_tool.resources(cfg, args.action, args.dba_file, check=check,
+                                         creating_login=check and args.action == 'install')
+        else:
+            credentials.FILE_ROOT = Path('/etc') / credentials.PROJECT / 'credentials'
+            installation = Installation(root)
+            if args.dba_file and args.dba_file.resolve().is_relative_to(installation.destination):
+                raise ValueError('Store operator credentials outside the native installation')
+
+            def resources(check):
+                installation.apply(args.action, args.role, check=check)
+
+        mode = {'install': 'provision', 'upgrade': 'verify',
+                'uninstall': 'revoke' if args.decommission else 'retain'}[args.action]
+        resources(True)
+        steps = credentials.prepare(mode, args.dba_file, expected_database=database)
+        if args.check:
+            return
+        if args.decommission:
+            credentials.confirm('decommission')
+        if mode == 'provision':
+            for step in steps:
+                step()
+        resources(False)
+        if mode == 'revoke':
+            for step in steps:
+                step()
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         parser.exit(1, f"Deployment failed: {error}\n")
 

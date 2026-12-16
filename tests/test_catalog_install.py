@@ -57,6 +57,9 @@ class CatalogInstallation(unittest.TestCase):
         manifest, host = self.cluster.rollout.call_args.args
         self.assertIn("supplementalGroups: [1700100]", manifest)
         self.assertIn("runAsUser: 65532", manifest)
+        self.assertIn('secretName: "bmconhub-metadata-reader"', manifest)
+        self.assertIn("DB_CREDENTIALS_DIR", manifest)
+        self.assertNotIn("secretKeyRef", manifest)
         self.assertNotIn(json.loads(saved)["DB_PASSWORD"], manifest)
         self.assertEqual(host, self.args[3])
 
@@ -67,6 +70,27 @@ class CatalogInstallation(unittest.TestCase):
         self.admin.assert_not_called()
         self.cluster.create.assert_not_called()
 
+    def test_credential_inspection_never_provisions(self):
+        install.catalog_credentials(["status", *self.args])
+        with self.assertRaisesRegex(ValueError, "ConfigMap missing"):
+            install.catalog_credentials(["verify", *self.args])
+        self.cluster.create.assert_not_called()
+        self.cluster.require.assert_not_called()
+        self.cluster.workload.assert_not_called()
+        self.db.sql.assert_not_called()
+        self.assertFalse(self.writer_file.exists())
+        install.catalog_credentials(["provision", *self.args])
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            install.catalog_credentials(["verify", *self.args])
+        self.db.inspect.side_effect = lambda user, host, password, grants: {table: set() for table in grants}
+        self.cluster.reset_mock()
+        self.db.reset_mock()
+        install.catalog_credentials(["verify", *self.args])
+        self.db.verify_writer.assert_called_once()
+        self.cluster.require.assert_not_called()
+        self.cluster.create.assert_not_called()
+        self.db.ensure.assert_not_called()
+
     def test_upgrade_and_uninstall_do_not_provision_or_read_secrets(self):
         self.cluster.get.side_effect = lambda kind, name: {"kind": "Namespace"} if kind == "namespace" else None
         self.cluster.workload.return_value = {"spec": {"template": {"metadata": {"annotations": {
@@ -76,7 +100,7 @@ class CatalogInstallation(unittest.TestCase):
         install.lifecycle("upgrade", self.release)
         manifest, host = self.cluster.rollout.call_args.args
         self.assertEqual(host, "wintermute")
-        self.assertIn('name: "reader-b"', manifest)
+        self.assertIn('secretName: "reader-b"', manifest)
         self.assertIn('"custom.db"', manifest)
         self.assertIn('"3307"', manifest)
         install.lifecycle("uninstall", [])

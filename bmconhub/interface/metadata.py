@@ -1,6 +1,7 @@
 """Metadata lives in MariaDB. Each request owns its TLS connection."""
 from contextlib import closing
 import os
+from pathlib import Path
 
 import pymysql
 from pymysql.constants import CLIENT
@@ -20,10 +21,21 @@ class TLSConnection(pymysql.connections.Connection):
 class Metadata:
     def connect(self, settings=None):
         settings = os.environ if settings is None else settings
+        if "DB_CREDENTIALS_DIR" in settings:
+            directory = Path(settings["DB_CREDENTIALS_DIR"])
+            if not directory.is_absolute():
+                raise ValueError("DB_CREDENTIALS_DIR must be an absolute path")
+            user = (directory / "username").read_text(encoding="utf-8")
+            password = (directory / "password").read_text(encoding="utf-8")
+            if not user or not password:
+                raise ValueError("Incomplete catalog credential mount")
+        else:
+            # Existing manual deployments and the recorder use explicit settings.
+            user, password = settings["DB_USER"], settings["DB_PASSWORD"]
         return TLSConnection(
             host=settings.get("DB_HOST", DCatalog.DB_HOST),
             port=int(settings.get("DB_PORT", 3306)), database=DCatalog.DATABASE,
-            user=settings["DB_USER"], password=settings["DB_PASSWORD"],
+            user=user, password=password,
             ssl_ca=settings.get("DB_CA", DCatalog.TLS_CA), ssl_verify_cert=True, ssl_verify_identity=True,
             connect_timeout=DCatalog.TIMEOUT, read_timeout=DCatalog.TIMEOUT, write_timeout=DCatalog.TIMEOUT,
             charset="utf8mb4",

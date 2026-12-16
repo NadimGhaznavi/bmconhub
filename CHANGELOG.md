@@ -4,7 +4,7 @@
 
 ### Summary
 
-BMConHub provisions a Distribution 3 primary and a pull-only replica for the lab, with a read-only K3s catalog for tracing published image digests back to their GitHub releases and build instructions.
+BMConHub provisions a Distribution 3 primary and a pull-only replica for the lab, with a read-only K3s catalog for tracing published image digests back to their GitHub releases and build instructions. Sally can now publish a tagged release with one command and resume recording its digest without pushing the image again.
 
 Created IPv4 and IPv6 DNS entries:
 
@@ -12,6 +12,13 @@ Created IPv4 and IPv6 DNS entries:
 | --- | --- | --- |
 | Wintermute | `registry.lab.osoyalce.com`, `registry-primary.lab.osoyalce.com` | Publish and pull |
 | Neuromancer | `registry-replica.lab.osoyalce.com` | Pull only, including when Wintermute is offline |
+
+### Changed
+
+- Upgraded the project-local BMForge manager and ten skill pins to v0.27.0. Linked publication, lookup and installation scenarios to their implementation and checks.
+- Replaced the manual build/push sequence with the pinned Podman publisher, a release-specific test recipe and a recovery runbook. The recorder can select Sally’s existing private file or FreeIPA vault without passing credentials through the build.
+- Added the BMForge Git release command, separate from image publication, and read-only catalog credential status and verification. K3s delivers the existing reader Secret through a read-only volume instead of password environment variables.
+- Added the standard credential and container resource entry points. The explicit container resource profile is separate from K3s workload removal and native registry installation.
 
 ### Added
 

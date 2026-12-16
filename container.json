@@ -1,0 +1,9 @@
+{
+  "project": "NadimGhaznavi/bmconhub",
+  "repository": "bmconhub",
+  "platform": "linux/amd64",
+  "test": ["sh", "scripts/test-release.sh"],
+  "smoke": ["--help"],
+  "config": {},
+  "database": null
+}

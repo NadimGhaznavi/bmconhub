@@ -16,6 +16,8 @@ These DNS entries must already exist for IPv4 and IPv6 zones.
 | Wintermute | `registry.lab.osoyalce.com`, `registry-primary.lab.osoyalce.com` | Publish and pull |
 | Neuromancer | `registry-replica.lab.osoyalce.com` | Pull only, including when Wintermute is offline |
 
+[Release and recovery on Sally](docs/container.md) · [Design and verification by operator goal](docs/up/README.md)
+
 ## Install the registry backend
 
 On **each** server, mount its own disk at `/exports/disk1` and install Podman
@@ -156,7 +158,7 @@ and the image disk alone.
 
 ## Local checks
 
-For catalog tests, create a Python 3.13 virtual environment and install the [locked dependencies](deploy/catalog/requirements.txt) as shown in the [runbook](docs/catalog-operations.md#build-from-a-github-release-on-sally), then run `python -B -m unittest discover -s tests -v`. To include the live local
+For catalog tests, create a Python 3.13 virtual environment and install the [locked dependencies](deploy/catalog/requirements.txt) as shown in the [runbook](docs/container.md#prepare-the-recorder-once), then run `python -B -m unittest discover -s tests -v`. To include the live local
 integration test, set `BMCONHUB_TEST_REGISTRY` to an absolute Distribution 3
 executable path and have Caddy, OpenSSL and rsync on PATH. It publishes a small
 OCI manifest and blob over mTLS, syncs disposable stores, stops the primary,

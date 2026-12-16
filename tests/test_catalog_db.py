@@ -3,6 +3,7 @@ from contextlib import closing
 import os
 from pathlib import Path
 import runpy
+import tempfile
 import unittest
 from uuid import uuid4
 
@@ -12,6 +13,19 @@ from bmconhub.interface.metadata import Metadata
 
 @unittest.skipUnless(os.environ.get("BMCONHUB_TEST_CATALOG_DB") == "1", "requires a disposable TLS MariaDB")
 class DatabaseFlow(unittest.TestCase):
+    def test_projected_reader_credential(self):
+        with tempfile.TemporaryDirectory() as directory:
+            mount = Path(directory)
+            settings = {key: os.environ[key] for key in ("DB_HOST", "DB_PORT", "DB_CA")}
+            settings["DB_CREDENTIALS_DIR"] = directory
+            (mount / "username").write_text(os.environ["DB_USER"])
+            (mount / "password").write_text(os.environ["DB_PASSWORD"])
+            with closing(Metadata().connect(settings)) as db, db.cursor() as cursor:
+                cursor.execute("SELECT repository FROM catalog_image LIMIT 0")
+            (mount / "password").unlink()
+            with self.assertRaises(FileNotFoundError):
+                Metadata().connect({**settings, "DB_USER": os.environ["DB_USER"], "DB_PASSWORD": os.environ["DB_PASSWORD"]})
+
     def test_record_retry_conflict_and_lookup(self):
         record = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts/record-publication"))["record"]
         name = "test/" + uuid4().hex
@@ -67,12 +81,18 @@ def verify_incident_lookup(test, work, registry, primary_port, manifest_hash):
     from bmconhub.interface.publisher_credentials import PublisherStore
     writer_file = work / "publisher.json"
     PublisherStore(writer_file).create({k: os.environ[k] for k in ("DB_HOST", "DB_PORT", "DB_USER", "DB_PASSWORD", "DB_CA")})
-    args[1:1] = ["--writer-file", str(writer_file)]
     with patch.object(DCatalog, "REGISTRY", f"localhost:{primary_port}"):
-        with patch("sys.argv", args + ["sha256:" + "0"*64]), test.assertRaises(SystemExit):
-            main()
-        with patch("sys.argv", args + [digest]):
-            main()
+        with patch.dict(os.environ, BMCONHUB_WRITER_FILE=str(writer_file), BMCONHUB_WRITER_VAULT=""):
+            with patch("sys.argv", args + ["sha256:" + "0"*64]), test.assertRaises(SystemExit):
+                main()
+            with patch("sys.argv", args + [digest]):
+                main()
+                with patch.dict(os.environ, BMCONHUB_WRITER_VAULT="ambiguous"), test.assertRaises(SystemExit):
+                    main()
+            # An explicit CLI store overrides an ambient vault selector on retry.
+            with patch.dict(os.environ, BMCONHUB_WRITER_VAULT="not-selected"), \
+                    patch("sys.argv", args + [digest, "--writer-file", str(writer_file)]):
+                main()
     try:
         with Server(("127.0.0.1", 0), Catalog(registry, Metadata()), "wintermute") as server:
             thread = threading.Thread(target=server.serve_forever)
