@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-16 @ 17:14
+
 ### Summary
 
 Release builds now check failed upgrades against the installed release version instead of assuming the original development version.
