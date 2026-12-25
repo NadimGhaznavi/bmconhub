@@ -34,3 +34,31 @@ sequenceDiagram
 ## Acceptance
 
 Use the [operator runbook](../container.md) to check tag, commit, tool version and digest. The [database integration test](../../tests/test_catalog_db.py) checks retries and rejects conflicting provenance. The [profile tests](../../tests/test_bmforge_profiles.py) check the publishing script against the pinned source. A fixture build is not evidence of a publication on Sally.
+
+## Full Git IDs · RecCity and BMOps
+
+A publisher using a 64-character Git object ID could push an image but
+could not record it. Preserve the full lowercase hexadecimal commit in
+both the runbook and [catalog lookup](lookup.md). Accept exactly 40 or 64
+characters. Keep digest and tag conflict handling unchanged.
+[Validation tests](../../tests/test_catalog.py) reject abbreviated and
+malformed IDs. [Database tests](../../tests/test_catalog_db.py) read
+both lengths after an identical retry.
+
+Before recording longer IDs, back up the release table, inspect its shape,
+apply the [widening migration](../../deploy/catalog/upgrade-git-ids.sql)
+once and compare every existing row. Upgrade the catalog reader and
+publisher together. An older reader can reject an entire lookup if a row
+has a longer ID. Never shorten a commit. Do not narrow the column if any
+long IDs have been written. Reconcile existing receipts without repushing.
+
+### 2026-12-25 verification
+
+The release suite ran 26 tests, with 21 passes and five opt-in skips.
+Both database cases then passed on a disposable TLS 1.3 MariaDB instance
+using the new schema. A separate private restore of the six lab releases
+passed the migration, row comparison and a synthetic 64-character insert.
+On the lab, the widened column retained ascii_bin and all six records
+compared equal. The connected Galera node reported Synced and three
+members. No synthetic row was inserted in the lab. Verify the upgraded
+reader separately before recording the first long ID.

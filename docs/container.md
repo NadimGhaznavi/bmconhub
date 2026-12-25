@@ -22,8 +22,16 @@ From the publishing project's checkout, run:
 
 ```bash
 read -rp 'Existing GitHub release tag: ' tag
-scripts/publish-container.sh "$tag"
+(
+  set -e
+  build_tmp=$(mktemp -d)
+  trap 'rmdir -- "$build_tmp"' EXIT
+  setfacl -d -m u::rwx,g::rx,o::rx "$build_tmp"
+  TMPDIR="$build_tmp" scripts/publish-container.sh "$tag"
+)
 ```
+
+On Sally, use a filesystem with POSIX ACL support for this temporary directory. Its **access** mode stays 0700; the **default** ACL makes the cloned source readable inside the image. Without it the publisher’s private umask can leave copied modules at 0600 under root-owned 0700 directories: tests pass on the host, but the unprivileged image fails its import smoke test. Do not change permissions on Sally’s home, certificates, credential stores or receipts.
 
 The publisher clones the tag and verifies its commit, then runs [the tagged tests](../scripts/test-release.sh) in a separate copy. The [Containerfile](../Containerfile) pins the base by digest and the [wheel lock](../deploy/catalog/requirements.txt) pins application dependencies by hash. Podman builds with the commit timestamp and OCI source, version and revision labels. It smoke-tests the built image ID on a read-only filesystem without networking, pushes that ID, pulls by digest, then records the live tag digest, commit and this runbook. Success ends with a pullable immutable reference.
 

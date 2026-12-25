@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS catalog_release (
     tag VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     digest CHAR(71) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     github_project VARCHAR(255) NOT NULL,
-    git_commit CHAR(40) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    git_commit VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     runbook_path VARCHAR(1024) NOT NULL,
     PRIMARY KEY (repository, tag),
     INDEX (digest)

@@ -25,6 +25,19 @@ REPO = "lab/widget"
 PUB = Publication(REPO, "v2", TOP, "example/widget", "a" * 40, "docs/build.md")
 
 
+class PublicationTests(unittest.TestCase):
+    def test_full_git_ids_in_runbook_links(self):
+        for length in (40, 64):
+            commit = "01ab" * (length // 4)
+            entry = Publication(REPO, "v2", TOP, "example/widget", commit, "docs/build.md")
+            self.assertEqual(entry.runbook_url, f"https://github.com/example/widget/blob/{commit}/docs/build.md")
+
+    def test_reject_incomplete_or_invalid_ids(self):
+        for commit in ["0" * n for n in (0, 12, 39, 41, 63, 65)] + ["A" * 64, "a" * 63 + "z"]:
+            with self.subTest(commit=commit), self.assertRaises(ValueError):
+                Publication(REPO, "v2", TOP, "example/widget", commit, "docs/build.md")
+
+
 class Distribution(BaseHTTPRequestHandler):
     def do_GET(self):
         self.server.paths.append(self.path)
