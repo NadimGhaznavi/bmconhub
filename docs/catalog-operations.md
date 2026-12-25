@@ -96,7 +96,17 @@ sudo setpriv --reuid=65532 --regid=65532 --groups="$gid" curl --fail --unix-sock
 sudo setpriv --reuid=65532 --regid=65532 --groups="$gid" curl --unix-socket "$sock" -s -o /dev/null -w '%{http_code}\n' http://localhost/
 ```
 
-Expect JSON and then **403**. The setgid directory makes the socket inherit the reader GID. Ensure the socket grants that group write permission (needed to connect) after reload and restart. On Caddy versions supporting explicit socket modes, append `|0660` to the Unix bind address; older versions such as 2.6.2 treat the suffix as a filename, so use the provided plain address and a group-write-permitting Caddy service umask. Do not make the directory world-accessible. Mount the **directory**, not the socket inode, so recreation on Caddy reload works.
+Expect JSON and then **403**. The setgid directory makes the socket inherit the reader GID. Mount the **directory**, not the socket inode, so a Caddy reload can replace it.
+
+**Wintermute and Neuromancer (Caddy 2.6.2):** the deployed Caddyfile imports `/etc/caddy/bmconhub-catalog-socket.caddy` at top level. This version treats a `|0660` address suffix as part of the filename. Keep the plain address in the supplied snippet. The deployed systemd drop-in, `/etc/systemd/system/caddy.service.d/bmconhub-catalog-socket.conf`, sets the mode on this socket only, after Caddy starts or reloads:
+
+```ini
+[Service]
+ExecStartPost=/bin/sh -ec 'if test -S /run/bmconhub-catalog/registry.sock; then chmod 0660 /run/bmconhub-catalog/registry.sock; fi'
+ExecReload=/bin/sh -ec 'if test -S /run/bmconhub-catalog/registry.sock; then chmod 0660 /run/bmconhub-catalog/registry.sock; fi'
+```
+
+Keep the distribution’s existing Caddy reload command; the drop-in **appends** the permission step. Run `sudo systemctl daemon-reload` after installing the drop-in, validate the Caddyfile, reload with systemd and run the probes above. Expect mode **0660** and the FreeIPA group’s GID. No change to Caddy’s service-wide umask is needed.
 
 ## Deploy, verify, upgrade, remove
 
@@ -106,14 +116,14 @@ On Sally, use the exact GitHub release tag and digest from the verified push rec
 release=(--tag "$tag" --digest "$digest")
 scripts/install.sh catalog "${target[@]}" "${db[@]}" "${admin[@]}" "${writer[@]}" "${release[@]}" --check
 scripts/install.sh catalog "${target[@]}" "${db[@]}" "${admin[@]}" "${writer[@]}" "${release[@]}"
-kubectl --context "$context" -n "$ns" port-forward svc/bmconhub-catalog 8080:80
+kubectl --context "$context" -n "$ns" get svc bmconhub-catalog
 ```
 
 The installer resolves the group on both schedulable hosts and refuses conflicting GIDs. It renders the GID into the pod's **supplemental groups** without changing its UID or primary GID. It pins the release by digest, waits for rollout, then uses the running pod to verify its TLS reader login, actual account host, both metadata reads, and registry health. A TCP-ready pod alone does not count as an installation success. For custom groups pass the same `--group` to the host step and catalog install.
 
-Open `http://localhost:8080/` in the browser. In another terminal, `curl -fsS http://localhost:8080/health` should report HTTP, registry and database as OK. Check an unannotated repository, then paste the digest from the publish receipt. Confirm the result links to the exact release, commit and runbook. For incident lookup you can also paste the pullable `registry/name@sha256:…` reference; multi-platform child manifest and config digests are checked against live tags.
+From the lab LAN, open [Wintermute](http://wintermute.lab.osoyalce.com:30080/) or [Neuromancer](http://neuromancer.lab.osoyalce.com:30080/) in a browser. No tunnel is required. From Sally, `curl -fsS http://wintermute.lab.osoyalce.com:30080/health` should report HTTP, registry and database as OK. Check an unannotated repository, then paste the digest from the publish receipt. Confirm the result links to the exact release, commit and runbook. For incident lookup you can also paste the pullable `registry/name@sha256:…` reference; multi-platform child manifest and config digests are checked against live tags.
 
-The Service is cluster-internal. Port-forward works without issuing a certificate or changing LAN access. For a shared URL, route the Service through the lab's existing authenticated HTTPS ingress using its existing certificate and access policy. Do **not** relax the registry's mTLS policy to publish the dashboard.
+The NodePort exposes plain HTTP on TCP 30080 on reachable K3s nodes, not just the node hosting the pod. The Service still routes to the pod on port 8080. This does not add browser authentication, change registry mTLS, or configure HTTPS ingress.
 
 Wintermute is preferred; on Neuromancer the page explicitly labels the replica view, which can lag until the next sync. No disk checks or disk mounts are involved. An unavailable registry produces an incomplete/unavailable response, not an empty catalog. A MariaDB outage degrades only the metadata: browsing continues and `/health` returns 503. K3s therefore checks the listener for routing rather than evicting the only endpoint on a metadata outage.
 

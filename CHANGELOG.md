@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Summary
+
+The catalog can retain complete 40- and 64-character Git commit IDs and link each image to its exact runbook. The dashboard is directly accessible on the lab LAN over HTTP on K3s NodePort 30080; no SSH tunnel is required.
+
+The operator runbook now records the build-directory permissions used to publish the non-root v0.1.1 dashboard on Sally. The catalog runbook also records how both workers preserve socket permissions without changing Caddy’s service-wide umask.
+
+### Fixed
+
+- Accept full Git IDs in either repository format. Widen the publication column with an explicit operator migration and exercise both lengths, invalid IDs, lookup and retry.
+
 ## [0.1.1] - 2026-12-16 @ 17:14
 
 ### Summary
