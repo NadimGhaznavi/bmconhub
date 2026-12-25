@@ -22,7 +22,8 @@ class Publication:
     def __post_init__(self):
         path = PurePosixPath(self.runbook_path)
         if not (REPOSITORY.fullmatch(self.repository) and TAG.fullmatch(self.tag)
-                and DIGEST.fullmatch(self.digest) and re.fullmatch(r"[0-9a-f]{40}", self.git_commit)
+                and DIGEST.fullmatch(self.digest)
+                and re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", self.git_commit)
                 and re.fullmatch(r"[\w-]+/[\w.-]+", self.github_project, re.ASCII)
                 and self.github_project.split("/")[1] not in {".", ".."}
                 and path.parts and not path.is_absolute() and ".." not in path.parts

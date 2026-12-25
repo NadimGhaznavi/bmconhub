@@ -38,6 +38,11 @@ class DatabaseFlow(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "not overwritten"):
                     record(db, Publication(name, "v1", "sha256:" + "2"*64, release.github_project,
                                            release.git_commit, release.runbook_path))
+                extended = Publication(name, "v2", release.digest, release.github_project,
+                                       "a" * 40 + "b" * 24, release.runbook_path)
+                record(db, extended)
+                record(db, extended)
+                self.assertEqual(catalog.read(repository=name)[1][name, "v2"], extended)
                 catalog.health()
                 self.assertEqual(catalog.read(repository=name)[1][name, "v1"], release)
             finally:

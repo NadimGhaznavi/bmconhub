@@ -2,11 +2,11 @@ from typing import Final
 
 
 class DBMConHub:
-    VERSION: Final[str] = "0.1.1"
+    VERSION: Final[str] = "0.1.2"
     CMDB_TYPE: Final[str] = "application"
     CMDB_SUBTYPE: Final[str] = "container-registry"
     CMDB_SUPPLIER: Final[str] = "Nadim-Daniel"
-    CMDB_CODENAME: Final[str] = "Release-aware catalog validation"
+    CMDB_CODENAME: Final[str] = "Bass"
     CMDB_COMPONENTS = ()
     CMDB_DATABASES = (("MariaDB", "bmconhub"),)
     # Declare every owned listener; runtime defaults must use these bindings.
