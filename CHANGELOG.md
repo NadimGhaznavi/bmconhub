@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-25 @ 02:22
+
 ### Summary
 
 The catalog can retain complete 40- and 64-character Git commit IDs and link each image to its exact runbook. The dashboard is directly accessible on the lab LAN over HTTP on K3s NodePort 30080; no SSH tunnel is required.
